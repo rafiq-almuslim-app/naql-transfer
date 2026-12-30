@@ -45,6 +45,7 @@ public class SendActivity extends Activity {
     private LinearLayout peerList;
     private TextView statusLine;
     private ProgressPanel panel;
+    private LinearLayout warnBox;
     private int phase; // 0 categories, 1 discovery, 2 progress
     private final Handler poll = new Handler(Looper.getMainLooper());
 
@@ -82,6 +83,7 @@ public class SendActivity extends Activity {
         super.onResume();
         poll.removeCallbacks(tick);
         poll.post(tick);
+        updateWarnings();
     }
 
     @Override
@@ -294,6 +296,9 @@ public class SendActivity extends Activity {
         }));
         root.addView(Ui.spacer(this, 16));
 
+        warnBox = Ui.col(this);
+        root.addView(warnBox);
+
         LinearLayout card = Ui.card(this);
         statusLine = Ui.text(this, "شغّل التطبيق على الجهاز التاني واختار «أنا المستقبل»", 14, Ui.MUTED, false);
         statusLine.setLineSpacing(Ui.dp(this, 3), 1f);
@@ -346,6 +351,8 @@ public class SendActivity extends Activity {
         lanHint.setLineSpacing(Ui.dp(this, 3), 1f);
         root.addView(lanHint);
 
+        updateWarnings();
+
         p2p = new P2p(this, new P2p.Listener() {
             @Override public void onPeers(List<WifiP2pDevice> peers) {
                 p2pPeers.clear();
@@ -397,6 +404,39 @@ public class SendActivity extends Activity {
                 });
             }
         });
+    }
+
+    private void updateWarnings() {
+        if (warnBox == null) return;
+        warnBox.removeAllViews();
+        if (!Preflight.wifiOn(this)) {
+            warnBox.addView(warnCard("الواي فاي مقفول", "شغّل الواي فاي عشان الجهازين يتلاقوا.", "شغّل الواي فاي",
+                    Preflight.wifiSettings()));
+            warnBox.addView(Ui.spacer(this, 10));
+        }
+        if (!Preflight.locationOn(this)) {
+            warnBox.addView(warnCard("خدمة الموقع مقفولة", "أندرويد محتاج خدمة الموقع شغالة عشان يقدر يلاقي الأجهزة القريبة.",
+                    "افتح إعدادات الموقع", Preflight.locationSettings()));
+            warnBox.addView(Ui.spacer(this, 10));
+        }
+    }
+
+    private LinearLayout warnCard(String head, String body, String action, final Intent intent) {
+        LinearLayout card = Ui.card(this);
+        card.setBackground(Ui.roundStroke(this, 0xFF2A1F14, 16, 0xFF5C4425, 1));
+        card.addView(Ui.text(this, head, 15, Ui.AMBER, true));
+        TextView t = Ui.text(this, body, 12, Ui.MUTED, false);
+        Ui.margin(t, 0, 4, 0, 0);
+        card.addView(t);
+        TextView b = Ui.ghostButton(this, action);
+        Ui.margin(b, 0, 10, 0, 0);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { startActivity(intent); } catch (Exception ignored) {}
+            }
+        });
+        card.addView(b);
+        return card;
     }
 
     private void leaveDiscovery() {

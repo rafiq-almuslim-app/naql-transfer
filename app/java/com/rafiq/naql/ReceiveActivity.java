@@ -27,6 +27,7 @@ public class ReceiveActivity extends Activity {
     private P2p p2p;
     private int discoverTicks;
     private boolean doneHandled;
+    private LinearLayout warnBox;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -69,6 +70,7 @@ public class ReceiveActivity extends Activity {
         super.onResume();
         poll.removeCallbacks(tick);
         poll.post(tick);
+        updateWarnings();
         if (Importer.isDefaultSms(this)) {
             int n = Importer.importPendingSms(this);
             if (n > 0) {
@@ -131,6 +133,9 @@ public class ReceiveActivity extends Activity {
 
         root.addView(Ui.spacer(this, 14));
 
+        warnBox = Ui.col(this);
+        root.addView(warnBox);
+
         LinearLayout net = Ui.card(this);
         net.addView(Ui.text(this, "اسم الجهاز", 13, Ui.MUTED, false));
         net.addView(Ui.text(this, android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL, 16, Ui.TEXT, true));
@@ -159,6 +164,27 @@ public class ReceiveActivity extends Activity {
             }
         });
         root.addView(stop);
+    }
+
+    private void updateWarnings() {
+        if (warnBox == null) return;
+        warnBox.removeAllViews();
+        if (!Preflight.wifiOn(this)) {
+            LinearLayout card = Ui.card(this);
+            card.setBackground(Ui.roundStroke(this, 0xFF2A1F14, 16, 0xFF5C4425, 1));
+            card.addView(Ui.text(this, "الواي فاي مقفول", 15, Ui.AMBER, true));
+            card.addView(Ui.text(this, "شغّله عشان الجهاز التاني يلاقي الموبايل ده.", 12, Ui.MUTED, false));
+            TextView b = Ui.ghostButton(this, "شغّل الواي فاي");
+            Ui.margin(b, 0, 10, 0, 0);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try { startActivity(Preflight.wifiSettings()); } catch (Exception ignored) {}
+                }
+            });
+            card.addView(b);
+            warnBox.addView(card);
+            warnBox.addView(Ui.spacer(this, 10));
+        }
     }
 
     private void afterDone() {
