@@ -171,6 +171,18 @@ public final class P2p {
         }
     }
 
+    /** Makes this phone the group owner up front, so the sender always knows where to connect. */
+    public void becomeGroupOwner() {
+        if (manager == null || channel == null) return;
+        try {
+            manager.createGroup(channel, new ActionListener() {
+                @Override public void onSuccess() { listener.onStatus("الجهاز بقى جاهز كمجموعة واي فاي مباشر"); }
+                @Override public void onFailure(int reason) { listener.onStatus("مش قادر أعمل مجموعة واي فاي مباشر (" + reason + ")"); }
+            });
+        } catch (SecurityException ignored) {
+        }
+    }
+
     public void stop() {
         try {
             if (registered && receiver != null) ctx.unregisterReceiver(receiver);

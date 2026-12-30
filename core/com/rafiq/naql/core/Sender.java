@@ -22,8 +22,8 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class Sender {
 
-    public static final int CHUNK = 256 * 1024;
-    public static final int DEFAULT_CONNS = 4;
+    public static final int CHUNK = 1024 * 1024;
+    public static final int DEFAULT_CONNS = 8;
 
     public interface Source {
         InputStream open(Item it) throws IOException;
@@ -55,6 +55,11 @@ public final class Sender {
     private final String deviceName;
 
     private final AtomicLong doneBytes = new AtomicLong();
+
+    /** The socket-written byte count: the only number the UI should trust. */
+    public long bytesDone() { return doneBytes.get(); }
+
+    public long bytesTotal() { return totalBytes.get(); }
     private final AtomicLong totalBytes = new AtomicLong();
     private final AtomicInteger storedCount = new AtomicInteger();
     private final AtomicInteger skippedCount = new AtomicInteger();
@@ -109,9 +114,12 @@ public final class Sender {
             if (listener != null) listener.onPeer(Wire.str(ack, "name", ""));
 
             // manifest
+            long manifestTotal = 0;
+            for (Item it : items) manifestTotal += Math.max(0, it.size);
             Map<String, Object> ms = new LinkedHashMap<String, Object>();
             ms.put("t", "mstart");
             ms.put("n", items.size());
+            ms.put("total", manifestTotal);
             Wire.writeLine(cout, ms);
             for (Item it : items) Wire.writeLine(cout, it.toMap());
             Map<String, Object> me = new LinkedHashMap<String, Object>();

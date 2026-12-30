@@ -21,6 +21,9 @@ import java.util.concurrent.atomic.AtomicLong;
 /** Receiving end: hosts the session, decides skip/resume per item, writes bytes and imports. */
 public final class Receiver {
 
+    /** Anything at or below this size is buffered in memory instead of going through a part file. */
+    public static final int MEM_LIMIT = 512 * 1024;
+
     public interface Listener {
         void onPeer(String name);
         void onPlan(int count, long bytes);
@@ -122,6 +125,7 @@ public final class Receiver {
         Map<String, Object> mstart = Wire.readLine(in);
         if (mstart == null) return;
         int n = (int) Wire.num(mstart, "n", 0);
+        final long declaredTotal = Wire.num(mstart, "total", 0);
 
         Session sess = new Session();
         session = sess;
@@ -169,7 +173,7 @@ public final class Receiver {
         pe.put("t", "planend");
         Wire.writeLine(out, pe);
 
-        sess.totalBytes = total;
+        sess.totalBytes = declaredTotal > 0 ? declaredTotal : total;
         sess.planned = count;
         sess.controlOut = out;
         sess.open = true;
@@ -203,6 +207,8 @@ public final class Receiver {
         sess.activeData.incrementAndGet();
         RandomAccessFile raf = null;
         Item openItem = null;
+        java.io.ByteArrayOutputStream memBuf = null;
+        Item memItem = null;
         try {
             while (true) {
                 Map<String, Object> m = Wire.readLine(in);
@@ -214,20 +220,32 @@ public final class Receiver {
                     int len = (int) Wire.num(m, "len", 0);
                     Item it = sess.items.get(id);
                     if (it == null) throw new IOException("unknown item " + id);
-                    if (raf == null || openItem == null || !openItem.id.equals(id)) {
-                        if (raf != null) raf.close();
-                        File p = store.part(it);
-                        raf = new RandomAccessFile(p, "rw");
-                        openItem = it;
+                    boolean inMemory = it.size <= MEM_LIMIT && off == 0;
+                    if (inMemory) {
+                        if (memItem == null || !memItem.id.equals(id)) {
+                            if (raf != null) { raf.close(); raf = null; openItem = null; }
+                            memBuf = new java.io.ByteArrayOutputStream((int) Math.max(1024, it.size));
+                            memItem = it;
+                        }
+                    } else {
+                        memBuf = null;
+                        memItem = null;
+                        if (raf == null || openItem == null || !openItem.id.equals(id)) {
+                            if (raf != null) raf.close();
+                            File p = store.part(it);
+                            raf = new RandomAccessFile(p, "rw");
+                            openItem = it;
+                        }
+                        raf.seek(off);
                     }
-                    raf.seek(off);
                     byte[] buf = new byte[Math.min(len, Sender.CHUNK)];
                     int remaining = len;
                     while (remaining > 0) {
                         int want = Math.min(buf.length, remaining);
                         int got = in.read(buf, 0, want);
                         if (got < 0) throw new IOException("eof mid chunk");
-                        raf.write(buf, 0, got);
+                        if (memBuf != null) memBuf.write(buf, 0, got);
+                        else raf.write(buf, 0, got);
                         remaining -= got;
                         sess.received.addAndGet(got);
                         if (listener != null) listener.onProgress(sess.received.get(), sess.totalBytes, it.name);
@@ -237,10 +255,18 @@ public final class Receiver {
                     Item it = sess.items.get(id);
                     if (raf != null) { raf.close(); raf = null; openItem = null; }
                     if (it == null) throw new IOException("unknown item " + id);
-                    File p = store.part(it);
-                    long len = p.length();
-                    if (len != it.size) throw new IOException("size mismatch " + it.name + " " + len + "/" + it.size);
-                    store.complete(it, p);
+                    if (memBuf != null && memItem != null && memItem.id.equals(id)) {
+                        byte[] data = memBuf.toByteArray();
+                        memBuf = null;
+                        memItem = null;
+                        if (data.length != it.size) throw new IOException("size mismatch " + it.name);
+                        store.completeBytes(it, data);
+                    } else {
+                        File p = store.part(it);
+                        long len = p.length();
+                        if (len != it.size) throw new IOException("size mismatch " + it.name + " " + len + "/" + it.size);
+                        store.complete(it, p);
+                    }
                     sess.stored.incrementAndGet();
                     if (listener != null) listener.onItemDone(it, false);
                     Map<String, Object> ok = new LinkedHashMap<String, Object>();

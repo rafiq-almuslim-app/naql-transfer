@@ -16,4 +16,13 @@ public interface Store {
 
     /** Called once the last byte of the item has landed. */
     void complete(Item it, File part) throws Exception;
+
+    /** Small items skip the disk round-trip: bytes are handed over directly. */
+    default void completeBytes(Item it, byte[] data) throws Exception {
+        File tmp = File.createTempFile("naql", ".part");
+        java.io.FileOutputStream out = new java.io.FileOutputStream(tmp);
+        out.write(data);
+        out.close();
+        complete(it, tmp);
+    }
 }

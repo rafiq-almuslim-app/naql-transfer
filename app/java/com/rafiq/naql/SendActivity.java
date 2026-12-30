@@ -650,6 +650,11 @@ public class SendActivity extends Activity {
         ArrayList<Item> items = new ArrayList<Item>();
         for (Item it : all) if (cats.contains(it.cat)) items.add(it);
         items.addAll(pickedTree);
+        java.util.Collections.sort(items, new java.util.Comparator<Item>() {
+            @Override public int compare(Item a, Item b) {
+                return Long.compare(b.size, a.size);
+            }
+        });
         TransferService.pendingItems = items;
         TransferService.sendHost = host;
         TransferService.sendPort = port;

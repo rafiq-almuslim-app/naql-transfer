@@ -110,6 +110,7 @@ public class ReceiveActivity extends Activity {
                             srvLine.setTextColor(Ui.AMBER);
                             srvLine.setText("● نقطة الاتصال التلقائية مش شغالة (" + why + ") — الكود فيه العنوان بس، والجهازين لازم يكونوا على نفس الواي فاي");
                         }
+                        if (p2p != null) p2p.becomeGroupOwner();
                     }
                 });
             }

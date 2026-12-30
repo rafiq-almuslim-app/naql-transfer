@@ -86,6 +86,10 @@ public final class ProgressPanel extends LinearLayout {
     public void refresh() {
         long total = TransferService.totalBytes;
         long done = TransferService.doneBytes;
+        if (!receiver && TransferService.activeSender != null) {
+            total = TransferService.activeSender.bytesTotal();
+            done = TransferService.activeSender.bytesDone();
+        }
         int p = total > 0 ? (int) Math.min(100, done * 100 / total) : 0;
         pct.setText(p + "%");
         bar.setProgress(total > 0 ? (int) (done * 1000 / total) : 0);

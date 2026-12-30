@@ -57,6 +57,7 @@ public final class TransferService extends Service {
     public static volatile boolean paused;
 
     public static volatile ArrayList<Item> pendingItems;
+    public static volatile com.rafiq.naql.core.Sender activeSender;
     public static volatile String sendHost = "";
     public static volatile int sendPort = PORT;
     public static volatile String localIp = "";
@@ -235,6 +236,7 @@ public final class TransferService extends Service {
         }
         receiving = false;
         resetState();
+        activeSender = null;
         state = CONNECTED;
         notifyUpdate();
         final String host = sendHost;
@@ -249,7 +251,7 @@ public final class TransferService extends Service {
                             throw new java.io.IOException(e.getMessage());
                         }
                     }
-                }, 4, new Sender.Listener() {
+                }, 8, new Sender.Listener() {
                     @Override public void onPeer(String name) { peer = name; }
                     @Override public void onPlan(int toSend, int skipped, long bytes) {
                         planned = toSend;
@@ -287,7 +289,9 @@ public final class TransferService extends Service {
                         notifyUpdate();
                     }
                 });
+                activeSender = sender;
                 sender.run();
+                activeSender = null;
             }
         }, "naql-sender");
         senderThread.start();
@@ -306,6 +310,11 @@ public final class TransferService extends Service {
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
             long now = System.currentTimeMillis();
+            com.rafiq.naql.core.Sender live = activeSender;
+            if (live != null) {
+                doneBytes = live.bytesDone();
+                totalBytes = live.bytesTotal();
+            }
             if (lastTickAt > 0 && now > lastTickAt) {
                 double inst = (doneBytes - lastTickBytes) / ((now - lastTickAt) / 1000.0);
                 speed = speed == 0 ? inst : speed * 0.6 + inst * 0.4;
@@ -375,6 +384,7 @@ public final class TransferService extends Service {
         handler.removeCallbacks(ticker);
         try { if (receiver != null) receiver.stop(); } catch (Exception ignored) {}
         receiver = null;
+        activeSender = null;
         try { if (sender != null) sender.cancel(); } catch (Exception ignored) {}
         sender = null;
         if (beacon != null) beacon.interrupt();
