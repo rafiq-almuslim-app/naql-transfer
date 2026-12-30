@@ -29,6 +29,7 @@ public class SendActivity extends Activity {
 
     private static final int REQ_PERM = 11;
     private static final int REQ_TREE = 12;
+    private static final int REQ_SCAN = 13;
 
     private LinearLayout root;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -274,6 +275,17 @@ public class SendActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_SCAN && res == RESULT_OK && data != null) {
+            String payload = data.getStringExtra("payload");
+            String[] hp = QrUtil.parse(payload);
+            if (hp == null) {
+                setStatus("الكود مش مفهوم — جرّب تاني أو اكتب العنوان بالإيد.");
+            } else {
+                setStatus("قريت الكود: " + hp[0] + " — بنتصل...");
+                beginSend(hp[0], Integer.parseInt(hp[1]));
+            }
+            return;
+        }
         if (req == REQ_TREE && res == RESULT_OK && data != null && data.getData() != null) {
             Uri tree = data.getData();
             try {
@@ -314,6 +326,16 @@ public class SendActivity extends Activity {
         Ui.margin(msub, 0, 4, 0, 0);
         manualCard.addView(msub);
 
+        TextView scanBtn = Ui.primaryButton(this, "امسح الكود من الموبايل التاني", Ui.BLUE);
+        Ui.margin(scanBtn, 0, 12, 0, 0);
+        scanBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { startActivityForResult(new Intent(SendActivity.this, ScanActivity.class), REQ_SCAN); }
+                catch (Exception e) { setStatus("الكاميرا مش متاحة — اكتب العنوان بالإيد."); }
+            }
+        });
+        manualCard.addView(scanBtn);
+
         LinearLayout manualRow = Ui.row(this);
         Ui.margin(manualRow, 0, 10, 0, 0);
         final android.widget.EditText ipBox = new android.widget.EditText(this);
@@ -340,6 +362,37 @@ public class SendActivity extends Activity {
         });
         manualRow.addView(go);
         manualCard.addView(manualRow);
+
+        final TextView diag = Ui.text(this, "", 12, Ui.MUTED, false);
+        diag.setLineSpacing(Ui.dp(this, 2), 1f);
+        Ui.margin(diag, 0, 10, 0, 0);
+        TextView testBtn = Ui.ghostButton(this, "اختبر الشبكة");
+        Ui.margin(testBtn, 0, 10, 0, 0);
+        testBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                final String ip = ipBox.getText().toString().trim();
+                if (ip.isEmpty()) {
+                    diag.setTextColor(Ui.AMBER);
+                    diag.setText("اكتب عنوان الجهاز التاني الأول.");
+                    return;
+                }
+                diag.setTextColor(Ui.MUTED);
+                diag.setText("بختبر الاتصال بـ " + ip + "...");
+                new Thread(new Runnable() {
+                    @Override public void run() {
+                        final String report = NetDiag.test(ip);
+                        ui.post(new Runnable() {
+                            @Override public void run() {
+                                diag.setTextColor(report.contains("✓") ? Ui.ACCENT : Ui.AMBER);
+                                diag.setText(report);
+                            }
+                        });
+                    }
+                }, "naql-diag").start();
+            }
+        });
+        manualCard.addView(testBtn);
+        manualCard.addView(diag);
 
         LinearLayout hsRow = Ui.row(this);
         Ui.margin(hsRow, 0, 10, 0, 0);
@@ -545,6 +598,10 @@ public class SendActivity extends Activity {
     // ------------------------------------------------------------ transfer
 
     private void beginSend(String host) {
+        beginSend(host, TransferService.PORT);
+    }
+
+    private void beginSend(String host, int port) {
         if (phase == 2) return;
         if (p2p != null) { p2p.stop(); p2p = null; }
         ArrayList<Item> items = new ArrayList<Item>();
@@ -552,7 +609,7 @@ public class SendActivity extends Activity {
         items.addAll(pickedTree);
         TransferService.pendingItems = items;
         TransferService.sendHost = host;
-        TransferService.sendPort = TransferService.PORT;
+        TransferService.sendPort = port;
         TransferService.resetState();
         TransferService.startSend(this);
         showProgress();

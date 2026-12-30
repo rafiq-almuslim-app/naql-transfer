@@ -33,6 +33,7 @@ import java.util.List;
 public final class TransferService extends Service {
 
     public static final int PORT = 8988;
+    public static final int RELAY_PORT = 8991;
 
     public static final int IDLE = 0;
     public static final int WAITING = 1;
@@ -68,6 +69,7 @@ public final class TransferService extends Service {
     private static final String ACTION_STOP = "com.rafiq.naql.STOP";
 
     private Receiver receiver;
+    private TcpRelay relay;
     private Sender sender;
     private Thread senderThread;
     private Thread beacon;
@@ -212,6 +214,8 @@ public final class TransferService extends Service {
         });
         try {
             receiver.start();
+            relay = new TcpRelay();
+            relay.start(RELAY_PORT, PORT);
             serverBound = true;
             beacon = Lan.beacon(Build.MODEL, PORT, null);
         } catch (Exception e) {
@@ -237,7 +241,7 @@ public final class TransferService extends Service {
         final int port = sendPort;
         senderThread = new Thread(new Runnable() {
             @Override public void run() {
-                sender = new Sender(host, port, Build.MODEL, items, new Sender.Source() {
+                sender = new Sender(host, new int[]{port, PORT, RELAY_PORT}, Build.MODEL, items, new Sender.Source() {
                     @Override public java.io.InputStream open(Item it) throws java.io.IOException {
                         try {
                             return DataCollector.open(TransferService.this, it);
@@ -272,11 +276,15 @@ public final class TransferService extends Service {
                         notifyUpdate();
                     }
                     @Override public void onError(Exception e) {
-                        if (state != DONE) {
-                            error = String.valueOf(e.getMessage());
-                            state = ERROR;
-                            notifyUpdate();
+                        if (state == DONE) return;
+                        String msg = String.valueOf(e.getMessage());
+                        if (msg.startsWith("CONNECT")) {
+                            error = NetDiag.test(host);
+                        } else {
+                            error = msg;
                         }
+                        state = ERROR;
+                        notifyUpdate();
                     }
                 });
                 sender.run();
@@ -381,21 +389,27 @@ public final class TransferService extends Service {
         return null;
     }
 
+    /** Prefers the Wi-Fi address: that is the one the other phone can actually reach. */
     public static String localIp() {
         try {
-            List<NetworkInterface> ifs = Collections.list(NetworkInterface.getNetworkInterfaces());
-            String fallback = "";
+            String wifi = "";
+            String p2p = "";
+            String other = "";
+            java.util.List<NetworkInterface> ifs = Collections.list(NetworkInterface.getNetworkInterfaces());
             for (NetworkInterface ni : ifs) {
                 if (!ni.isUp() || ni.isLoopback()) continue;
+                String name = ni.getName() == null ? "" : ni.getName();
                 for (InetAddress a : Collections.list(ni.getInetAddresses())) {
-                    if (a instanceof Inet4Address && !a.isLoopbackAddress()) {
-                        String ip = a.getHostAddress();
-                        if (ip.startsWith("192.168.49.")) return ip;
-                        if (fallback.isEmpty()) fallback = ip;
-                    }
+                    if (!(a instanceof Inet4Address) || a.isLoopbackAddress()) continue;
+                    String ip = a.getHostAddress();
+                    if (name.startsWith("wlan") && wifi.isEmpty()) wifi = ip;
+                    else if (name.startsWith("p2p") && p2p.isEmpty()) p2p = ip;
+                    else if (other.isEmpty()) other = ip;
                 }
             }
-            return fallback;
+            if (!wifi.isEmpty()) return wifi;
+            if (!p2p.isEmpty()) return p2p;
+            return other;
         } catch (Exception e) {
             return "";
         }

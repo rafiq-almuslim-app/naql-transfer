@@ -28,6 +28,7 @@ public class ReceiveActivity extends Activity {
     private int discoverTicks;
     private boolean doneHandled;
     private LinearLayout warnBox;
+    private String lastQrIp = "";
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -58,7 +59,17 @@ public class ReceiveActivity extends Activity {
 
         p2p = new P2p(this, new P2p.Listener() {
             @Override public void onPeers(List<android.net.wifi.p2p.WifiP2pDevice> peers) { }
-            @Override public void onGroupReady(boolean isOwner, String ownerIp) { }
+            @Override public void onGroupReady(final boolean isOwner, final String ownerIp) {
+                // If the sending phone ended up as the Wi-Fi Direct group owner, it needs our address
+                // before it can connect. Tell it on its bootstrap port.
+                if (!isOwner) {
+                    new Thread(new Runnable() {
+                        @Override public void run() {
+                            Lan.announce(ownerIp, TransferService.localIp());
+                        }
+                    }, "naql-announce").start();
+                }
+            }
             @Override public void onStatus(String status) { }
             @Override public void onError(String message) { }
         });
@@ -145,6 +156,18 @@ public class ReceiveActivity extends Activity {
         net.addView(ip);
         final TextView portLine = Ui.text(this, "المنفذ " + TransferService.PORT, 13, Ui.MUTED, false);
         net.addView(portLine);
+        final android.widget.ImageView qr = new android.widget.ImageView(this);
+        qr.setBackgroundColor(0xFFFFFFFF);
+        Ui.pad(qr, 10, 10, 10, 10);
+        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(Ui.dp(this, 230), Ui.dp(this, 230));
+        qlp.gravity = Gravity.CENTER_HORIZONTAL;
+        qlp.topMargin = Ui.dp(this, 14);
+        net.addView(qr, qlp);
+        TextView qrHint = Ui.text(this, "صوّر الكود ده من الموبايل التاني وهو هيتصل لوحده", 12, Ui.MUTED, false);
+        qrHint.setGravity(Gravity.CENTER);
+        Ui.margin(qrHint, 0, 8, 0, 0);
+        net.addView(qrHint);
+
         final TextView srv = Ui.text(this, "", 13, Ui.MUTED, false);
         Ui.margin(srv, 0, 10, 0, 0);
         net.addView(srv);
@@ -170,12 +193,23 @@ public class ReceiveActivity extends Activity {
         });
         btns.addView(wf, Ui.lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         net.addView(btns);
+
+        TextView tip = Ui.text(this,
+                "لو الراوتر بيمنع الأجهزة تشوف بعض: اضغط «افتح نقطة اتصال»، شغّلها، ووصّل الموبايل التاني بالشبكة دي — وبعدها العنوان اللي فوق هيتغير، اكتبه في الموبايل التاني.",
+                12, Ui.MUTED, false);
+        tip.setLineSpacing(Ui.dp(this, 3), 1f);
+        Ui.margin(tip, 0, 12, 0, 0);
+        net.addView(tip);
         root.addView(net);
 
         poll.postDelayed(new Runnable() {
             @Override public void run() {
                 String addr = TransferService.localIp();
                 ip.setText(addr == null || addr.isEmpty() ? "مش متصل" : addr);
+                if (!addr.isEmpty() && !addr.equals(lastQrIp)) {
+                    lastQrIp = addr;
+                    qr.setImageBitmap(QrUtil.bitmap(addr + ":" + TransferService.PORT, 600));
+                }
                 if (TransferService.state == TransferService.ERROR && !TransferService.error.isEmpty()) {
                     srv.setTextColor(Ui.RED);
                     srv.setText("● الخادم مش شغال: " + TransferService.error);

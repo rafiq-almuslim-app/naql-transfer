@@ -2,6 +2,8 @@
 *.keystore
 keystore.pw
 *.apk
+libs/*.jar
 *.idsig
 build/
 out/
+!libs/core-3.5.3.jar

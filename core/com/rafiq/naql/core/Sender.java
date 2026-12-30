@@ -46,6 +46,8 @@ public final class Sender {
 
     private final String host;
     private final int port;
+    private final int[] ports;
+    private volatile int livePort = -1;
     private final List<Item> items;
     private final Source source;
     private final int conns;
@@ -66,8 +68,14 @@ public final class Sender {
 
     public Sender(String host, int port, String deviceName, List<Item> items, Source source,
                   int conns, Listener listener) {
+        this(host, new int[]{port}, deviceName, items, source, conns, listener);
+    }
+
+    public Sender(String host, int[] ports, String deviceName, List<Item> items, Source source,
+                  int conns, Listener listener) {
         this.host = host;
-        this.port = port;
+        this.ports = (ports == null || ports.length == 0) ? new int[]{8988} : ports;
+        this.port = this.ports[0];
         this.deviceName = deviceName;
         this.items = items;
         this.source = source;
@@ -183,15 +191,32 @@ public final class Sender {
     }
 
     private Socket connect() throws IOException {
-        Socket s = new Socket();
-        s.setTcpNoDelay(true);
-        s.setSendBufferSize(1024 * 1024);
-        try {
-            s.connect(new InetSocketAddress(host, port), 20000);
-        } catch (IOException e) {
-            throw new IOException("مش قادر أوصل للجهاز التاني (" + host + "). اتأكد إن التطبيق مفتوح على شاشة الاستلام وإن الجهازين على نفس الشبكة.", e);
+        if (livePort > 0) {
+            Socket s = tryPort(livePort);
+            if (s != null) return s;
+            livePort = -1;
         }
-        return s;
+        for (int p : ports) {
+            Socket s = tryPort(p);
+            if (s != null) {
+                livePort = p;
+                return s;
+            }
+        }
+        throw new IOException("CONNECT:" + host);
+    }
+
+    private Socket tryPort(int p) {
+        Socket s = new Socket();
+        try {
+            s.setTcpNoDelay(true);
+            s.setSendBufferSize(1024 * 1024);
+            s.connect(new InetSocketAddress(host, p), 6000);
+            return s;
+        } catch (IOException e) {
+            try { s.close(); } catch (IOException ignored) {}
+            return null;
+        }
     }
 
     private Item nextItem() {
