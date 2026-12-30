@@ -28,11 +28,11 @@ public final class ProgressPanel extends LinearLayout {
 
         pct = Ui.text(c, "0%", 46, Ui.TEXT, true);
         pct.setGravity(Gravity.CENTER);
-        addView(pct);
+        addView(pct, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         head = Ui.text(c, "", 15, Ui.ACCENT, true);
         head.setGravity(Gravity.CENTER);
-        addView(head);
+        addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         Ui.spacer(c, 14);
         addView(Ui.spacer(c, 14));
@@ -48,18 +48,19 @@ public final class ProgressPanel extends LinearLayout {
 
         sub = Ui.text(c, "", 14, Ui.MUTED, false);
         sub.setGravity(Gravity.CENTER);
-        addView(sub);
+        addView(sub, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         file = Ui.text(c, "", 13, Ui.MUTED, false);
         file.setGravity(Gravity.CENTER);
         file.setSingleLine(true);
         file.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-        Ui.margin(file, 0, 6, 0, 0);
-        addView(file);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        flp.setMargins(0, Ui.dp(c, 6), 0, 0);
+        addView(file, flp);
 
         LinearLayout buttons = Ui.row(c);
         buttons.setGravity(Gravity.CENTER);
-        Ui.margin(buttons, 0, 18, 0, 0);
+        addView(buttons, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         pause = Ui.ghostButton(c, "إيقاف مؤقت");
         pause.setOnClickListener(new OnClickListener() {
@@ -80,7 +81,6 @@ public final class ProgressPanel extends LinearLayout {
         buttons.addView(cancel, Ui.lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         Ui.margin(cancel, 6, 0, 0, 0);
 
-        addView(buttons);
     }
 
     public void refresh() {
@@ -95,6 +95,9 @@ public final class ProgressPanel extends LinearLayout {
         else phase = receiver ? "بستقبل من " + TransferService.peer : "ببعت إلى " + TransferService.peer;
         head.setText(phase);
         String line = Ui.bytes(done) + " من " + Ui.bytes(total) + "  •  " + Ui.speed(TransferService.speed);
+        if (TransferService.planned > 0) {
+            line = line + "  •  " + TransferService.itemsDone + "/" + TransferService.planned + " ملف";
+        }
         sub.setText(line);
         file.setText(TransferService.current);
         pause.setText(TransferService.paused ? "استكمال" : "إيقاف مؤقت");

@@ -318,8 +318,30 @@ public class SendActivity extends Activity {
         root.addView(again);
 
         root.addView(Ui.spacer(this, 10));
+
+        final LinearLayout manual = Ui.row(this);
+        final android.widget.EditText ipBox = new android.widget.EditText(this);
+        ipBox.setHint("192.168.1.5");
+        ipBox.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+        ipBox.setTextColor(Ui.TEXT);
+        ipBox.setHintTextColor(Ui.MUTED);
+        ipBox.setTextSize(15);
+        manual.addView(ipBox, Ui.lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView go = Ui.ghostButton(this, "اتصال");
+        go.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String ip = ipBox.getText().toString().trim();
+                if (ip.isEmpty()) return;
+                setStatus("بنتصل بـ " + ip + "...");
+                beginSend(ip);
+            }
+        });
+        manual.addView(go);
+        root.addView(manual);
+
+        root.addView(Ui.spacer(this, 10));
         TextView lanHint = Ui.text(this,
-                "لو الجهاز مش ظاهر: خلّي الجهازين على نفس شبكة الواي فاي (أو شغّل نقطة اتصال من واحد فيهم) وهيظهر تحت في قايمة الأجهزة.",
+                "لو الجهاز مش ظاهر: خلّي الجهازين على نفس شبكة الواي فاي (أو شغّل نقطة اتصال من واحد فيهم) وهيظهر تحت في قايمة الأجهزة. ولو لسه مش ظاهر، اكتب عنوان الجهاز اللي مكتوب على شاشة الاستلام واضغط اتصال.",
                 12, Ui.MUTED, false);
         lanHint.setLineSpacing(Ui.dp(this, 3), 1f);
         root.addView(lanHint);

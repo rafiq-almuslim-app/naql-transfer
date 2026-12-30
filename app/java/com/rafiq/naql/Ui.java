@@ -54,7 +54,11 @@ public final class Ui {
     }
 
     public static LinearLayout col(Context c) {
-        LinearLayout l = new LinearLayout(c);
+        LinearLayout l = new LinearLayout(c) {
+            @Override protected LayoutParams generateDefaultLayoutParams() {
+                return new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+            }
+        };
         l.setOrientation(LinearLayout.VERTICAL);
         return l;
     }
@@ -78,6 +82,13 @@ public final class Ui {
 
     public static void margin(View v, int l, int t, int r, int b) {
         ViewGroup.LayoutParams lp = v.getLayoutParams();
+        if (lp == null) {
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            p.setMargins(dp(v.getContext(), l), dp(v.getContext(), t), dp(v.getContext(), r), dp(v.getContext(), b));
+            v.setLayoutParams(p);
+            return;
+        }
         if (lp instanceof LinearLayout.LayoutParams) {
             LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) lp;
             p.setMargins(dp(v.getContext(), l), dp(v.getContext(), t), dp(v.getContext(), r), dp(v.getContext(), b));
