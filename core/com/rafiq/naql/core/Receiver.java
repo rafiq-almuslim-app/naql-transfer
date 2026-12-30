@@ -209,6 +209,7 @@ public final class Receiver {
         Item openItem = null;
         java.io.ByteArrayOutputStream memBuf = null;
         Item memItem = null;
+        byte[] readBuf = new byte[Sender.CHUNK];
         try {
             while (true) {
                 Map<String, Object> m = Wire.readLine(in);
@@ -238,14 +239,13 @@ public final class Receiver {
                         }
                         raf.seek(off);
                     }
-                    byte[] buf = new byte[Math.min(len, Sender.CHUNK)];
                     int remaining = len;
                     while (remaining > 0) {
-                        int want = Math.min(buf.length, remaining);
-                        int got = in.read(buf, 0, want);
+                        int want = Math.min(readBuf.length, remaining);
+                        int got = in.read(readBuf, 0, want);
                         if (got < 0) throw new IOException("eof mid chunk");
-                        if (memBuf != null) memBuf.write(buf, 0, got);
-                        else raf.write(buf, 0, got);
+                        if (memBuf != null) memBuf.write(readBuf, 0, got);
+                        else raf.write(readBuf, 0, got);
                         remaining -= got;
                         sess.received.addAndGet(got);
                         if (listener != null) listener.onProgress(sess.received.get(), sess.totalBytes, it.name);

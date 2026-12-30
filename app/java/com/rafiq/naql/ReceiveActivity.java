@@ -91,7 +91,7 @@ public class ReceiveActivity extends Activity {
                         }
                         if (srvLine != null) {
                             srvLine.setTextColor(Ui.ACCENT);
-                            srvLine.setText("● الشبكة جاهزة — الكود شغال");
+                            srvLine.setText("● الشبكة جاهزة (" + (Hotspot.usedBand.isEmpty() ? "" : Hotspot.usedBand + " جيجا") + ") — الكود شغال");
                         }
                     }
                 });

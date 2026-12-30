@@ -235,6 +235,7 @@ public final class Sender {
     }
 
     private void dataLoop(int idx) throws IOException {
+        byte[] chunkBuf = new byte[CHUNK];
         Socket s = connect();
         try {
             s.setSoTimeout(0);
@@ -251,14 +252,14 @@ public final class Sender {
                 if (cancelled.get()) return;
                 long from = resumeFrom.containsKey(it.id) ? resumeFrom.get(it.id) : 0L;
                 if (from > it.size) from = 0;
-                sendItem(out, in, it, from);
+                sendItem(out, in, it, from, chunkBuf);
             }
         } finally {
             closeQuietly(s);
         }
     }
 
-    private void sendItem(OutputStream out, InputStream in, Item it, long from) throws IOException {
+    private void sendItem(OutputStream out, InputStream in, Item it, long from, byte[] buf) throws IOException {
         current = it.name;
         InputStream file = source.open(it);
         try {
@@ -277,7 +278,6 @@ public final class Sender {
                     remaining -= r;
                 }
             }
-            byte[] buf = new byte[CHUNK];
             while (pos < it.size) {
                 while (paused.get() && !cancelled.get()) {
                     try { Thread.sleep(120); } catch (InterruptedException ignored) {}

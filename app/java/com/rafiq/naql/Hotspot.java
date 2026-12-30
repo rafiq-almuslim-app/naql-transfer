@@ -31,6 +31,9 @@ public final class Hotspot {
 
     private WifiManager.LocalOnlyHotspotReservation reservation;
     private boolean starting;
+    /** "5" or "2.4": which band the access point ended up on. */
+    public static volatile String usedBand = "";
+
     private String mySsid = "";
     private String myPass = "";
     private Context appCtx;
@@ -114,6 +117,7 @@ public final class Hotspot {
     private boolean tryBand5() {
         if (Build.VERSION.SDK_INT < 30) return false;
         try {
+            usedBand = "5";
             Class<?> cfgClass = Class.forName("android.net.wifi.SoftApConfiguration");
             Class<?> builderClass = Class.forName("android.net.wifi.SoftApConfiguration$Builder");
             int band5;
@@ -139,6 +143,7 @@ public final class Hotspot {
     }
 
     private void startDefault() {
+        if (usedBand.isEmpty()) usedBand = "2.4";
         WifiManager w = wm();
         if (w == null) {
             starting = false;
