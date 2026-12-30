@@ -104,6 +104,7 @@ public final class ProgressPanel extends LinearLayout {
         if (TransferService.state == TransferService.DONE) {
             pause.setVisibility(View.GONE);
             file.setText(TransferService.summary);
+            file.setSingleLine(false);
         } else if (TransferService.state == TransferService.ERROR) {
             head.setText("حصلت مشكلة");
             head.setTextColor(Ui.RED);

@@ -163,6 +163,8 @@ public final class TransferService extends Service {
         receiving = true;
         resetState();
         Importer.reset();
+        AndroidStore.failed = 0;
+        AndroidStore.lastFailure = "";
         state = WAITING;
         receiver = new Receiver(PORT, Build.MODEL, new AndroidStore(this), new Receiver.Listener() {
             @Override public void onPeer(String name) {
@@ -190,6 +192,12 @@ public final class TransferService extends Service {
                 itemsSkipped = skipped;
                 doneBytes = bytes;
                 summary = Importer.summary();
+                if (summary.trim().isEmpty()) {
+                    summary = "مفيش حاجة جديدة — " + skipped + " عنصر موجود بالفعل";
+                }
+                if (AndroidStore.failed > 0) {
+                    summary = summary + "\n" + AndroidStore.failed + " عنصر مش اتنقل — هيتكرر في المحاولة الجاية";
+                }
                 state = DONE;
                 notifyUpdate();
             }
@@ -255,7 +263,8 @@ public final class TransferService extends Service {
                         itemsDone = r.stored;
                         itemsSkipped = r.skipped;
                         doneBytes = r.bytes;
-                        summary = r.stored + " ملف اتنقل";
+                        summary = r.stored > 0 ? (r.stored + " ملف اتنقل")
+                                : ("مفيش حاجة جديدة — " + r.skipped + " عنصر موجود بالفعل على الجهاز التاني");
                         state = DONE;
                         notifyUpdate();
                     }
@@ -332,6 +341,12 @@ public final class TransferService extends Service {
         }
         b.setContentText(text);
         b.setContentIntent(pi);
+        Intent stopIntent = new Intent(this, TransferService.class);
+        stopIntent.setAction(ACTION_STOP);
+        PendingIntent stopPi = PendingIntent.getService(this, 1, stopIntent,
+                Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                        : PendingIntent.FLAG_UPDATE_CURRENT);
+        b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel, "إنهاء", stopPi).build());
         b.setOngoing(true);
         b.setOnlyAlertOnce(true);
         return b.build();

@@ -186,7 +186,11 @@ public final class Sender {
         Socket s = new Socket();
         s.setTcpNoDelay(true);
         s.setSendBufferSize(1024 * 1024);
-        s.connect(new InetSocketAddress(host, port), 20000);
+        try {
+            s.connect(new InetSocketAddress(host, port), 20000);
+        } catch (IOException e) {
+            throw new IOException("مش قادر أوصل للجهاز التاني (" + host + "). اتأكد إن التطبيق مفتوح على شاشة الاستلام وإن الجهازين على نفس الشبكة.", e);
+        }
         return s;
     }
 

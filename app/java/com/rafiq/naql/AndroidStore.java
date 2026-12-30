@@ -13,6 +13,9 @@ import java.io.IOException;
 /** Android implementation of the receiver-side store. */
 public final class AndroidStore implements Store {
 
+    public static volatile int failed;
+    public static volatile String lastFailure = "";
+
     private final Context ctx;
 
     public AndroidStore(Context ctx) {
@@ -33,14 +36,21 @@ public final class AndroidStore implements Store {
 
     @Override
     public void complete(Item it, File p) throws Exception {
-        if (it.isRecord()) {
-            byte[] data = readAll(p);
-            Importer.importRecord(ctx, it, data);
-        } else {
-            Importer.saveFile(ctx, it, p);
+        try {
+            if (it.isRecord()) {
+                byte[] data = readAll(p);
+                Importer.importRecord(ctx, it, data);
+            } else {
+                Importer.saveFile(ctx, it, p);
+            }
+            //noinspection ResultOfMethodCallIgnored
+            p.delete();
+        } catch (Exception e) {
+            // One bad record or one blocked file must not kill a transfer of thousands.
+            // The part file stays, so the next run retries this single item.
+            failed++;
+            lastFailure = it.name + ": " + e.getMessage();
         }
-        //noinspection ResultOfMethodCallIgnored
-        p.delete();
     }
 
     private static byte[] readAll(File f) throws IOException {
