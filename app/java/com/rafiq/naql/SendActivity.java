@@ -41,6 +41,7 @@ public class SendActivity extends Activity {
     private final Map<String, Long> sizes = new LinkedHashMap<String, Long>();
 
     private P2p p2p;
+    private Join join;
     private final Map<String, String> lanPeers = new LinkedHashMap<String, String>();
     private final Map<String, WifiP2pDevice> p2pPeers = new LinkedHashMap<String, WifiP2pDevice>();
     private LinearLayout peerList;
@@ -276,13 +277,26 @@ public class SendActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req == REQ_SCAN && res == RESULT_OK && data != null) {
-            String payload = data.getStringExtra("payload");
-            String[] hp = QrUtil.parse(payload);
-            if (hp == null) {
-                setStatus("الكود مش مفهوم — جرّب تاني أو اكتب العنوان بالإيد.");
+            final QrUtil.Payload p = QrUtil.parsePayload(data.getStringExtra("payload"));
+            if (p == null) {
+                setStatus("الكود مش مفهوم — جرّب تمسحه تاني.");
+                return;
+            }
+            if (p.ssid != null && !p.ssid.isEmpty()) {
+                setStatus("بندخل على شبكة الموبايل التاني...");
+                join = new Join();
+                join.join(this, p.ssid, p.pass, new Join.Cb() {
+                    @Override public void onJoined() {
+                        setStatus("اتصلنا بالجهاز — بنبدأ النقل...");
+                        beginSend(p.host, p.port);
+                    }
+                    @Override public void onFailed(String why) {
+                        setStatus("مش قادر أدخل على شبكة الموبايل التاني: " + why + ". جرّب تمسح الكود تاني، أو استخدم الخطة البديلة.");
+                    }
+                });
             } else {
-                setStatus("قريت الكود: " + hp[0] + " — بنتصل...");
-                beginSend(hp[0], Integer.parseInt(hp[1]));
+                setStatus("قريت الكود: " + p.host + " — بنتصل...");
+                beginSend(p.host, p.port);
             }
             return;
         }
@@ -311,6 +325,25 @@ public class SendActivity extends Activity {
         warnBox = Ui.col(this);
         root.addView(warnBox);
 
+        LinearLayout scanCard = Ui.card(this);
+        scanCard.setBackground(Ui.gradient(this, 0xFF1B3A5C, 0xFF122A45, 20));
+        scanCard.addView(Ui.text(this, "امسح الكود من الموبايل التاني", 18, Ui.TEXT, true));
+        TextView scanSub = Ui.text(this, "على الموبايل التاني: اختار «أنا المستقبل» وهتلاقي كود على شاشته. امسحه وهنعمل الباقي لوحدنا.", 12, Ui.MUTED, false);
+        scanSub.setLineSpacing(Ui.dp(this, 2), 1f);
+        Ui.margin(scanSub, 0, 4, 0, 0);
+        scanCard.addView(scanSub);
+        TextView scanBig = Ui.primaryButton(this, "امسح الكود", Ui.BLUE);
+        Ui.margin(scanBig, 0, 12, 0, 0);
+        scanBig.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { startActivityForResult(new Intent(SendActivity.this, ScanActivity.class), REQ_SCAN); }
+                catch (Exception e) { setStatus("الكاميرا مش متاحة — استخدم الخطة البديلة تحت."); }
+            }
+        });
+        scanCard.addView(scanBig);
+        root.addView(scanCard);
+
+        root.addView(Ui.spacer(this, 12));
         LinearLayout card = Ui.card(this);
         statusLine = Ui.text(this, "شغّل التطبيق على الجهاز التاني واختار «أنا المستقبل»", 14, Ui.MUTED, false);
         statusLine.setLineSpacing(Ui.dp(this, 3), 1f);
@@ -335,6 +368,7 @@ public class SendActivity extends Activity {
             }
         });
         manualCard.addView(scanBtn);
+        manualCard.setVisibility(View.GONE);
 
         LinearLayout manualRow = Ui.row(this);
         Ui.margin(manualRow, 0, 10, 0, 0);
@@ -362,6 +396,15 @@ public class SendActivity extends Activity {
         });
         manualRow.addView(go);
         manualCard.addView(manualRow);
+        TextView manualToggle = Ui.text(this, "خطة بديلة (لو الكاميرا مش شغالة)", 13, Ui.MUTED, false);
+        manualToggle.setGravity(Gravity.CENTER);
+        Ui.margin(manualToggle, 0, 8, 0, 6);
+        manualToggle.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                manualCard.setVisibility(manualCard.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+            }
+        });
+        root.addView(manualToggle);
 
         final TextView diag = Ui.text(this, "", 12, Ui.MUTED, false);
         diag.setLineSpacing(Ui.dp(this, 2), 1f);

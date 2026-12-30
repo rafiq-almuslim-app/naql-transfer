@@ -29,6 +29,11 @@ public class ReceiveActivity extends Activity {
     private boolean doneHandled;
     private LinearLayout warnBox;
     private String lastQrIp = "";
+    private Hotspot hotspot;
+    private android.widget.ImageView qr;
+    private TextView qrCaption;
+    private TextView srvLine;
+    private TextView addrLine;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -74,6 +79,56 @@ public class ReceiveActivity extends Activity {
             @Override public void onError(String message) { }
         });
         if (p2p.start()) p2p.discover();
+
+        hotspot = new Hotspot();
+        hotspot.start(this, new Hotspot.Cb() {
+            @Override public void onReady(final String ssid, final String pass, final String ip) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        showQr(QrUtil.build(ssid, pass, ip, TransferService.PORT), ip);
+                        if (qrCaption != null) {
+                            qrCaption.setText("افتح التطبيق على الموبايل التاني، اختار «أنا المرسل»، واضغط «امسح الكود»");
+                        }
+                        if (srvLine != null) {
+                            srvLine.setTextColor(Ui.ACCENT);
+                            srvLine.setText("● الشبكة جاهزة — الكود شغال");
+                        }
+                    }
+                });
+            }
+
+            @Override public void onFailed(final String why) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        // fall back to the plain address, which works when both are on one network
+                        String ip = TransferService.localIp();
+                        showQr(QrUtil.build("", "", ip, TransferService.PORT), ip);
+                        if (qrCaption != null) {
+                            qrCaption.setText("الكود فيه العنوان بس — لازم الجهازين يكونوا على نفس شبكة الواي فاي");
+                        }
+                        if (srvLine != null) {
+                            srvLine.setTextColor(Ui.AMBER);
+                            srvLine.setText("● نقطة الاتصال التلقائية مش شغالة (" + why + ") — الكود فيه العنوان بس، والجهازين لازم يكونوا على نفس الواي فاي");
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    private void showQr(final String payload, final String ip) {
+        if (qr == null) return;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final android.graphics.Bitmap b = QrUtil.bitmap(payload, 640);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (b != null) qr.setImageBitmap(b);
+                        if (addrLine != null) addrLine.setText(ip);
+                    }
+                });
+            }
+        }, "naql-qr").start();
     }
 
     @Override
@@ -93,6 +148,7 @@ public class ReceiveActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (p2p != null) { p2p.stop(); p2p = null; }
+        if (hotspot != null) { hotspot.stop(); hotspot = null; }
         super.onDestroy();
     }
 
@@ -122,59 +178,53 @@ public class ReceiveActivity extends Activity {
         top.addView(Ui.text(this, "استقبال بيانات", 22, Ui.TEXT, true));
         root.addView(top);
 
-        root.addView(Ui.spacer(this, 20));
+        root.addView(Ui.spacer(this, 16));
 
         LinearLayout card = Ui.card(this);
         card.setGravity(Gravity.CENTER);
-        Ui.pad(card, 18, 34, 18, 34);
-        TextView dot = Ui.text(this, "◉", 64, Ui.BLUE, true);
-        dot.setGravity(Gravity.CENTER);
-        card.addView(dot);
-        Ui.spacer(this, 6);
-        card.addView(Ui.spacer(this, 12));
+        Ui.pad(card, 16, 24, 16, 24);
+
         TextView head = Ui.text(this, "جاهز للاستقبال", 24, Ui.TEXT, true);
         head.setGravity(Gravity.CENTER);
         card.addView(head);
-        TextView sub = Ui.text(this, "سيب الشاشة دي مفتوحة، وافتح التطبيق على الموبايل التاني\nواختار «أنا المرسل» وهيظهر له اسم الجهاز ده", 13, Ui.MUTED, false);
-        sub.setGravity(Gravity.CENTER);
-        sub.setLineSpacing(Ui.dp(this, 3), 1f);
-        Ui.margin(sub, 0, 10, 0, 0);
-        card.addView(sub);
+        TextView dev = Ui.text(this, android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL, 13, Ui.MUTED, false);
+        dev.setGravity(Gravity.CENTER);
+        Ui.margin(dev, 0, 4, 0, 0);
+        card.addView(dev);
+
+        qr = new android.widget.ImageView(this);
+        qr.setBackgroundColor(0xFFFFFFFF);
+        Ui.pad(qr, 12, 12, 12, 12);
+        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(Ui.dp(this, 250), Ui.dp(this, 250));
+        qlp.gravity = Gravity.CENTER_HORIZONTAL;
+        qlp.topMargin = Ui.dp(this, 16);
+        card.addView(qr, qlp);
+
+        qrCaption = Ui.text(this, "بنجهز الشبكة والكود...", 14, Ui.TEXT, true);
+        qrCaption.setGravity(Gravity.CENTER);
+        qrCaption.setLineSpacing(Ui.dp(this, 3), 1f);
+        Ui.margin(qrCaption, 0, 14, 0, 0);
+        card.addView(qrCaption);
+
+        srvLine = Ui.text(this, "● بنجهز الخادم...", 12, Ui.AMBER, false);
+        srvLine.setGravity(Gravity.CENTER);
+        srvLine.setLineSpacing(Ui.dp(this, 2), 1f);
+        card.addView(srvLine);
+
+        addrLine = Ui.text(this, "", 12, Ui.MUTED, false);
+        addrLine.setGravity(Gravity.CENTER);
+        Ui.margin(addrLine, 0, 6, 0, 0);
+        card.addView(addrLine);
+
         root.addView(card);
 
-        root.addView(Ui.spacer(this, 14));
-
+        root.addView(Ui.spacer(this, 12));
         warnBox = Ui.col(this);
         root.addView(warnBox);
 
-        LinearLayout net = Ui.card(this);
-        net.addView(Ui.text(this, "اسم الجهاز", 13, Ui.MUTED, false));
-        net.addView(Ui.text(this, android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL, 15, Ui.TEXT, true));
-        net.addView(Ui.spacer(this, 14));
-        net.addView(Ui.text(this, "العنوان اللي تكتبه في الموبايل التاني", 13, Ui.MUTED, false));
-        final TextView ip = Ui.text(this, "—", 30, Ui.ACCENT, true);
-        net.addView(ip);
-        final TextView portLine = Ui.text(this, "المنفذ " + TransferService.PORT, 13, Ui.MUTED, false);
-        net.addView(portLine);
-        final android.widget.ImageView qr = new android.widget.ImageView(this);
-        qr.setBackgroundColor(0xFFFFFFFF);
-        Ui.pad(qr, 10, 10, 10, 10);
-        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(Ui.dp(this, 230), Ui.dp(this, 230));
-        qlp.gravity = Gravity.CENTER_HORIZONTAL;
-        qlp.topMargin = Ui.dp(this, 14);
-        net.addView(qr, qlp);
-        TextView qrHint = Ui.text(this, "صوّر الكود ده من الموبايل التاني وهو هيتصل لوحده", 12, Ui.MUTED, false);
-        qrHint.setGravity(Gravity.CENTER);
-        Ui.margin(qrHint, 0, 8, 0, 0);
-        net.addView(qrHint);
-
-        final TextView srv = Ui.text(this, "", 13, Ui.MUTED, false);
-        Ui.margin(srv, 0, 10, 0, 0);
-        net.addView(srv);
-
-        LinearLayout btns = Ui.row(this);
-        Ui.margin(btns, 0, 14, 0, 0);
-        TextView hs = Ui.ghostButton(this, "افتح نقطة اتصال");
+        final LinearLayout fallback = Ui.col(this);
+        fallback.setVisibility(View.GONE);
+        TextView hs = Ui.ghostButton(this, "افتح نقطة اتصال يدويًا");
         hs.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 try { startActivity(Preflight.hotspotSettings()); }
@@ -183,50 +233,28 @@ public class ReceiveActivity extends Activity {
                 }
             }
         });
-        btns.addView(hs, Ui.lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        fallback.addView(hs);
+        Ui.margin(hs, 0, 0, 0, 8);
         TextView wf = Ui.ghostButton(this, "إعدادات الواي فاي");
-        Ui.margin(wf, 8, 0, 0, 0);
         wf.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 try { startActivity(Preflight.wifiSettings()); } catch (Exception ignored) {}
             }
         });
-        btns.addView(wf, Ui.lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        net.addView(btns);
+        fallback.addView(wf);
 
-        TextView tip = Ui.text(this,
-                "لو الراوتر بيمنع الأجهزة تشوف بعض: اضغط «افتح نقطة اتصال»، شغّلها، ووصّل الموبايل التاني بالشبكة دي — وبعدها العنوان اللي فوق هيتغير، اكتبه في الموبايل التاني.",
-                12, Ui.MUTED, false);
-        tip.setLineSpacing(Ui.dp(this, 3), 1f);
-        Ui.margin(tip, 0, 12, 0, 0);
-        net.addView(tip);
-        root.addView(net);
-
-        poll.postDelayed(new Runnable() {
-            @Override public void run() {
-                String addr = TransferService.localIp();
-                ip.setText(addr == null || addr.isEmpty() ? "مش متصل" : addr);
-                if (!addr.isEmpty() && !addr.equals(lastQrIp)) {
-                    lastQrIp = addr;
-                    qr.setImageBitmap(QrUtil.bitmap(addr + ":" + TransferService.PORT, 600));
-                }
-                if (TransferService.state == TransferService.ERROR && !TransferService.error.isEmpty()) {
-                    srv.setTextColor(Ui.RED);
-                    srv.setText("● الخادم مش شغال: " + TransferService.error);
-                } else if (TransferService.serverBound) {
-                    srv.setTextColor(Ui.ACCENT);
-                    srv.setText("● الخادم شغال ومستني الاتصال");
-                } else {
-                    srv.setTextColor(Ui.AMBER);
-                    srv.setText("● بنجهز الخادم...");
-                }
-                if (TransferService.state == TransferService.WAITING || TransferService.state == TransferService.IDLE) {
-                    poll.postDelayed(this, 1500);
-                }
+        TextView fbToggle = Ui.text(this, "خطة بديلة", 13, Ui.MUTED, false);
+        fbToggle.setGravity(Gravity.CENTER);
+        Ui.margin(fbToggle, 0, 10, 0, 6);
+        fbToggle.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                fallback.setVisibility(fallback.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
             }
-        }, 400);
+        });
+        root.addView(fbToggle);
+        root.addView(fallback);
 
-        root.addView(Ui.spacer(this, 16));
+        root.addView(Ui.spacer(this, 14));
         TextView stop = Ui.ghostButton(this, "إنهاء الاستقبال");
         stop.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {

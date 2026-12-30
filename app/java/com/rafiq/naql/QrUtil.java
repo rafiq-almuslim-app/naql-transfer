@@ -36,6 +36,58 @@ public final class QrUtil {
         }
     }
 
+    public static final class Payload {
+        public String ssid = "";
+        public String pass = "";
+        public String host = "";
+        public int port = TransferService.PORT;
+    }
+
+    private static String b64(String s) {
+        try {
+            return android.util.Base64.encodeToString(s.getBytes("UTF-8"),
+                    android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static String unb64(String s) {
+        try {
+            return new String(android.util.Base64.decode(s,
+                    android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP), "UTF-8");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** Everything the sending phone needs, in one code. */
+    public static String build(String ssid, String pass, String host, int port) {
+        return "NAQL2|" + b64(ssid) + "|" + b64(pass) + "|" + host + "|" + port;
+    }
+
+    public static Payload parsePayload(String raw) {
+        if (raw == null) return null;
+        String s = raw.trim();
+        if (s.startsWith("NAQL2|")) {
+            String[] p = s.split("\\|", -1);
+            if (p.length < 5) return null;
+            Payload out = new Payload();
+            out.ssid = unb64(p[1]);
+            out.pass = unb64(p[2]);
+            out.host = p[3];
+            try { out.port = Integer.parseInt(p[4]); } catch (Exception e) { out.port = TransferService.PORT; }
+            if (out.host.isEmpty()) return null;
+            return out;
+        }
+        String[] hp = parse(s);
+        if (hp == null) return null;
+        Payload out = new Payload();
+        out.host = hp[0];
+        try { out.port = Integer.parseInt(hp[1]); } catch (Exception e) { out.port = TransferService.PORT; }
+        return out;
+    }
+
     /** "naql://192.168.1.5:8988" -> {"192.168.1.5", "8988"} */
     public static String[] parse(String payload) {
         if (payload == null) return null;

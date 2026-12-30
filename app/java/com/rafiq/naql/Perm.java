@@ -20,6 +20,7 @@ public final class Perm {
         p.add(Manifest.permission.READ_SMS);
         p.add(Manifest.permission.SEND_SMS);
         p.add(Manifest.permission.RECEIVE_SMS);
+        p.add(Manifest.permission.ACCESS_FINE_LOCATION);
         if (Build.VERSION.SDK_INT >= 33) {
             p.add(Manifest.permission.READ_MEDIA_IMAGES);
             p.add(Manifest.permission.READ_MEDIA_VIDEO);
@@ -28,7 +29,6 @@ public final class Perm {
             p.add(Manifest.permission.NEARBY_WIFI_DEVICES);
         } else {
             p.add(Manifest.permission.READ_EXTERNAL_STORAGE);
-            p.add(Manifest.permission.ACCESS_FINE_LOCATION);
             if (Build.VERSION.SDK_INT <= 28) p.add(Manifest.permission.WRITE_EXTERNAL_STORAGE);
         }
         return p.toArray(new String[0]);
