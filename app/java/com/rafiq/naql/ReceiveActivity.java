@@ -138,19 +138,57 @@ public class ReceiveActivity extends Activity {
 
         LinearLayout net = Ui.card(this);
         net.addView(Ui.text(this, "اسم الجهاز", 13, Ui.MUTED, false));
-        net.addView(Ui.text(this, android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL, 16, Ui.TEXT, true));
-        Ui.spacer(this, 4);
-        net.addView(Ui.spacer(this, 10));
-        net.addView(Ui.text(this, "عنوان الجهاز على الشبكة", 13, Ui.MUTED, false));
-        final TextView ip = Ui.text(this, "—", 16, Ui.TEXT, true);
+        net.addView(Ui.text(this, android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL, 15, Ui.TEXT, true));
+        net.addView(Ui.spacer(this, 14));
+        net.addView(Ui.text(this, "العنوان اللي تكتبه في الموبايل التاني", 13, Ui.MUTED, false));
+        final TextView ip = Ui.text(this, "—", 30, Ui.ACCENT, true);
         net.addView(ip);
+        final TextView portLine = Ui.text(this, "المنفذ " + TransferService.PORT, 13, Ui.MUTED, false);
+        net.addView(portLine);
+        final TextView srv = Ui.text(this, "", 13, Ui.MUTED, false);
+        Ui.margin(srv, 0, 10, 0, 0);
+        net.addView(srv);
+
+        LinearLayout btns = Ui.row(this);
+        Ui.margin(btns, 0, 14, 0, 0);
+        TextView hs = Ui.ghostButton(this, "افتح نقطة اتصال");
+        hs.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { startActivity(Preflight.hotspotSettings()); }
+                catch (Exception e) {
+                    try { startActivity(Preflight.wifiSettings()); } catch (Exception ignored) {}
+                }
+            }
+        });
+        btns.addView(hs, Ui.lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView wf = Ui.ghostButton(this, "إعدادات الواي فاي");
+        Ui.margin(wf, 8, 0, 0, 0);
+        wf.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { startActivity(Preflight.wifiSettings()); } catch (Exception ignored) {}
+            }
+        });
+        btns.addView(wf, Ui.lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        net.addView(btns);
         root.addView(net);
 
         poll.postDelayed(new Runnable() {
             @Override public void run() {
                 String addr = TransferService.localIp();
-                ip.setText(addr == null || addr.isEmpty() ? "مش متصل بواي فاي" : addr);
-                if (TransferService.state == TransferService.WAITING) poll.postDelayed(this, 1500);
+                ip.setText(addr == null || addr.isEmpty() ? "مش متصل" : addr);
+                if (TransferService.state == TransferService.ERROR && !TransferService.error.isEmpty()) {
+                    srv.setTextColor(Ui.RED);
+                    srv.setText("● الخادم مش شغال: " + TransferService.error);
+                } else if (TransferService.serverBound) {
+                    srv.setTextColor(Ui.ACCENT);
+                    srv.setText("● الخادم شغال ومستني الاتصال");
+                } else {
+                    srv.setTextColor(Ui.AMBER);
+                    srv.setText("● بنجهز الخادم...");
+                }
+                if (TransferService.state == TransferService.WAITING || TransferService.state == TransferService.IDLE) {
+                    poll.postDelayed(this, 1500);
+                }
             }
         }, 400);
 

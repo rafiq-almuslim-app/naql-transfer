@@ -108,7 +108,11 @@ public final class ProgressPanel extends LinearLayout {
         } else if (TransferService.state == TransferService.ERROR) {
             head.setText("حصلت مشكلة");
             head.setTextColor(Ui.RED);
-            file.setText(TransferService.error);
+            file.setSingleLine(false);
+            file.setText(TransferService.error
+                    + "\n\nاتأكد إن التطبيق مفتوح على الموبايل التاني على شاشة «أنا المستقبل»،"
+                    + " وإن الاتنين على نفس الواي فاي.\n"
+                    + "ولو لسه: ارجع واكتب العنوان اللي على شاشة التاني في خانة العنوان واضغط اتصل.");
         }
     }
 }

@@ -74,6 +74,16 @@ public class MainActivity extends Activity {
         Ui.margin(d1, 0, 6, 0, 0);
         dev.addView(d1);
         root.addView(dev);
+
+        String ver = "";
+        try {
+            ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+        }
+        TextView version = Ui.text(this, "الإصدار " + ver, 12, Ui.MUTED, false);
+        version.setGravity(Gravity.CENTER);
+        Ui.margin(version, 0, 16, 0, 0);
+        root.addView(version);
     }
 
     private LinearLayout tile(String head, String sub, int accent, String glyph, View.OnClickListener click) {

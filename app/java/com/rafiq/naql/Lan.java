@@ -28,11 +28,12 @@ public final class Lan {
                     s.setBroadcast(true);
                     byte[] body = ("NAQL1|" + name + "|" + port).getBytes("UTF-8");
                     while (!Thread.currentThread().isInterrupted()) {
-                        try {
-                            DatagramPacket p = new DatagramPacket(body, body.length,
-                                    InetAddress.getByName("255.255.255.255"), BEACON_PORT);
-                            s.send(p);
-                        } catch (Exception ignored) {
+                        for (InetAddress target : broadcastTargets()) {
+                            try {
+                                DatagramPacket p = new DatagramPacket(body, body.length, target, BEACON_PORT);
+                                s.send(p);
+                            } catch (Exception ignored) {
+                            }
                         }
                         Thread.sleep(1200);
                     }
@@ -46,6 +47,28 @@ public final class Lan {
         t.setDaemon(true);
         t.start();
         return t;
+    }
+
+    /** 255.255.255.255 plus each interface's own subnet broadcast: some phones drop the global one. */
+    private static java.util.List<InetAddress> broadcastTargets() {
+        java.util.List<InetAddress> out = new java.util.ArrayList<InetAddress>();
+        try {
+            out.add(InetAddress.getByName("255.255.255.255"));
+        } catch (Exception ignored) {
+        }
+        try {
+            java.util.Enumeration<java.net.NetworkInterface> ifs = java.net.NetworkInterface.getNetworkInterfaces();
+            while (ifs.hasMoreElements()) {
+                java.net.NetworkInterface ni = ifs.nextElement();
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (java.net.InterfaceAddress ia : ni.getInterfaceAddresses()) {
+                    InetAddress b = ia.getBroadcast();
+                    if (b != null) out.add(b);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
     }
 
     public static Thread listen(final PeerSeen cb) {

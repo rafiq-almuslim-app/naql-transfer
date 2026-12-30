@@ -59,6 +59,7 @@ public final class TransferService extends Service {
     public static volatile String sendHost = "";
     public static volatile int sendPort = PORT;
     public static volatile String localIp = "";
+    public static volatile boolean serverBound;
 
     private static final int NOTIF_ID = 4211;
     private static final String CHANNEL = "naql_transfer";
@@ -211,8 +212,10 @@ public final class TransferService extends Service {
         });
         try {
             receiver.start();
+            serverBound = true;
             beacon = Lan.beacon(Build.MODEL, PORT, null);
         } catch (Exception e) {
+            serverBound = false;
             error = "مش قادر أفتح الاتصال: " + e.getMessage();
             state = ERROR;
         }
@@ -360,6 +363,7 @@ public final class TransferService extends Service {
 
     private void shutdown() {
         INSTANCE = null;
+        serverBound = false;
         handler.removeCallbacks(ticker);
         try { if (receiver != null) receiver.stop(); } catch (Exception ignored) {}
         receiver = null;

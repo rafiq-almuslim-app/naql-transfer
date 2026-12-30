@@ -137,8 +137,18 @@ public final class P2p {
     }
 
     /** groupOwnerIntent 15 makes this phone the group owner (it will host the server). */
-    public void connect(WifiP2pDevice device, int intent) {
+    public void connect(final WifiP2pDevice device, final int intent) {
         if (manager == null || channel == null || device == null) return;
+        try {
+            manager.stopPeerDiscovery(channel, null);
+        } catch (Exception ignored) {
+        }
+        attemptConnect(device, intent, 0);
+    }
+
+    /** BUSY (2) is the usual answer while discovery is still winding down: retry a couple of times. */
+    private void attemptConnect(final WifiP2pDevice device, final int intent, final int attempt) {
+        if (manager == null || channel == null) return;
         try {
             WifiP2pConfig cfg = new WifiP2pConfig();
             cfg.deviceAddress = device.deviceAddress;
@@ -146,7 +156,14 @@ public final class P2p {
             manager.connect(channel, cfg, new ActionListener() {
                 @Override public void onSuccess() { listener.onStatus("بنتصل بالجهاز..."); }
                 @Override public void onFailure(int reason) {
-                    listener.onError("الاتصال المباشر فشل (" + reason + ")");
+                    if (attempt < 2 && (reason == 2 || reason == 0)) {
+                        listener.onStatus("بنحاول تاني...");
+                        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+                            @Override public void run() { attemptConnect(device, intent, attempt + 1); }
+                        }, 1500);
+                    } else {
+                        listener.onError("الاتصال المباشر فشل (" + reason + "). جرّب تخلي الجهازين على نفس شبكة الواي فاي.");
+                    }
                 }
             });
         } catch (SecurityException e) {

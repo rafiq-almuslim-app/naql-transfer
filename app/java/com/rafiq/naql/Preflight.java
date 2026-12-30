@@ -36,6 +36,12 @@ public final class Preflight {
         return new Intent(Settings.ACTION_WIFI_SETTINGS);
     }
 
+    public static Intent hotspotSettings() {
+        Intent i = new Intent("android.settings.TETHER_SETTINGS");
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return i;
+    }
+
     public static Intent locationSettings() {
         return new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
     }
